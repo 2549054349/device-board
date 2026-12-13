@@ -36,7 +36,7 @@ Android 上取本机 IP 没有一条通用路径，这里做了三层兜底：`W
 gradle assembleDebug
 ```
 
-版本号由根目录 `version.properties` 的 `build` 计数控制，每次打包自动 +1。
+版本号由根目录 `version.properties` 的 `code` / `name` 控制：每出一次真正的包 `name` +0.1（满 .9 进位），`code = 主版本×10 + 次版本`，打包脚本自动递增。当前为 v1.8（code 18）。
 
 ## 版本记录
 

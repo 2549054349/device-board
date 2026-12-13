@@ -626,8 +626,12 @@ public class InfoCollector {
     private static String tryInt(BatteryManager bm, int prop, int div, String unit) {
         try {
             int v = bm.getIntProperty(prop);
-            if (v == Integer.MIN_VALUE || v == 0) return "系统未提供";
-            return (v / div) + " " + unit;
+            // 只有 MIN_VALUE 才代表「这台机器不支持这个属性」。
+            // 0 是真实读数：待机时瞬时电流本来就是 0，满电时剩余电荷也可能是 0，不能当成「未提供」
+            if (v == Integer.MIN_VALUE) return "系统未提供";
+            long d = Math.max(1, div);
+            long rounded = v >= 0 ? (v + d / 2) / d : -((-v + d / 2) / d);
+            return rounded + " " + unit;
         } catch (Throwable t) {
             return "系统未提供";
         }
@@ -635,6 +639,8 @@ public class InfoCollector {
 
     private static String ipAddresses(Context ctx) {
         StringBuilder sb = new StringBuilder();
+        // 按完整地址去重：用子串匹配会把 192.168.3.2 当成 192.168.3.21 的重复
+        java.util.Set<String> seenV4 = new java.util.HashSet<>();
 
         // 1) 走系统的 LinkProperties，这是官方途径，只要 ACCESS_NETWORK_STATE
         try {
@@ -646,6 +652,7 @@ public class InfoCollector {
                 for (android.net.LinkAddress la : lp.getLinkAddresses()) {
                     InetAddress a = la.getAddress();
                     if (a == null || !(a instanceof Inet4Address)) continue;
+                    seenV4.add(a.getHostAddress());
                     sb.append("IPv4 · ").append(ifName).append("：")
                             .append(a.getHostAddress())
                             .append("/").append(la.getPrefixLength()).append("\n");
@@ -681,7 +688,7 @@ public class InfoCollector {
                         if (!(a instanceof Inet4Address)) continue;
                         String host = a.getHostAddress();
                         if (host == null) continue;
-                        if (sb.indexOf(host) >= 0) continue;   // 上面已经出现过的跳过
+                        if (!seenV4.add(host)) continue;   // 上面已经出现过的跳过
                         sb.append("IPv4 · ").append(ni.getName()).append("：").append(host).append("\n");
                     }
                 } catch (Throwable ignored) {
